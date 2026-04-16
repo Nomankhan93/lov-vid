@@ -14,7 +14,166 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      credit_transactions: {
+        Row: {
+          created_at: string
+          delta: number
+          id: string
+          project_id: string | null
+          reason: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          delta: number
+          id?: string
+          project_id?: string | null
+          reason: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          delta?: number
+          id?: string
+          project_id?: string | null
+          reason?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "credit_transactions_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          credits: number
+          display_name: string | null
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          credits?: number
+          display_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          credits?: number
+          display_name?: string | null
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      projects: {
+        Row: {
+          aspect_ratio: Database["public"]["Enums"]["aspect_ratio"]
+          caption_style: Json | null
+          created_at: string
+          id: string
+          music_id: string | null
+          prompt: string | null
+          script: string | null
+          status: Database["public"]["Enums"]["project_status"]
+          thumbnail_url: string | null
+          title: string
+          updated_at: string
+          user_id: string
+          voice_id: string | null
+        }
+        Insert: {
+          aspect_ratio?: Database["public"]["Enums"]["aspect_ratio"]
+          caption_style?: Json | null
+          created_at?: string
+          id?: string
+          music_id?: string | null
+          prompt?: string | null
+          script?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+          user_id: string
+          voice_id?: string | null
+        }
+        Update: {
+          aspect_ratio?: Database["public"]["Enums"]["aspect_ratio"]
+          caption_style?: Json | null
+          created_at?: string
+          id?: string
+          music_id?: string | null
+          prompt?: string | null
+          script?: string | null
+          status?: Database["public"]["Enums"]["project_status"]
+          thumbnail_url?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+          voice_id?: string | null
+        }
+        Relationships: []
+      }
+      scenes: {
+        Row: {
+          caption_text: string
+          created_at: string
+          duration_seconds: number
+          id: string
+          image_prompt: string | null
+          image_url: string | null
+          order_index: number
+          project_id: string
+          updated_at: string
+          voice_url: string | null
+        }
+        Insert: {
+          caption_text?: string
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          image_prompt?: string | null
+          image_url?: string | null
+          order_index: number
+          project_id: string
+          updated_at?: string
+          voice_url?: string | null
+        }
+        Update: {
+          caption_text?: string
+          created_at?: string
+          duration_seconds?: number
+          id?: string
+          image_prompt?: string | null
+          image_url?: string | null
+          order_index?: number
+          project_id?: string
+          updated_at?: string
+          voice_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scenes_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -23,7 +182,8 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      [_ in never]: never
+      aspect_ratio: "16:9" | "9:16" | "1:1"
+      project_status: "draft" | "generating" | "ready" | "failed"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +310,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      aspect_ratio: ["16:9", "9:16", "1:1"],
+      project_status: ["draft", "generating", "ready", "failed"],
+    },
   },
 } as const
