@@ -1,1 +1,7 @@
 project_id = "dqspjxaadsmirstwtwra"
+
+[functions.generate-scenes]
+verify_jwt = true
+
+[functions.generate-scene-image]
+verify_jwt = true

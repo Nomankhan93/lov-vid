@@ -116,7 +116,7 @@ const Editor = () => {
   const updateProject = async (patch: Partial<Project>) => {
     if (!project) return;
     setProject({ ...project, ...patch });
-    await supabase.from("projects").update(patch).eq("id", project.id);
+    await supabase.from("projects").update(patch as any).eq("id", project.id);
   };
 
   const regenerateImage = async (scene: Scene) => {
