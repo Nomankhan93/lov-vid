@@ -291,6 +291,19 @@ const Editor = () => {
                   className="min-h-[60px] resize-none text-xs font-mono"
                 />
               </div>
+              <div className="flex items-center justify-between pt-2 border-t border-border">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Mic className="h-3 w-3" />
+                  {active.voice_url ? "Voiceover ready" : "No voiceover"}
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => regenerateVoice(active)} disabled={regeneratingVoice === active.id}>
+                  {regeneratingVoice === active.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+                  <span className="ml-1 text-xs">Regen voice</span>
+                </Button>
+              </div>
+              {active.voice_url && (
+                <audio key={active.voice_url} src={active.voice_url} controls className="w-full h-8" />
+              )}
             </div>
           )}
 
