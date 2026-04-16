@@ -15,6 +15,7 @@ type Scene = {
   caption_text: string;
   image_prompt: string | null;
   image_url: string | null;
+  voice_url: string | null;
   duration_seconds: number;
 };
 
@@ -50,11 +51,12 @@ const Editor = () => {
   const [activeIdx, setActiveIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [regenerating, setRegenerating] = useState<string | null>(null);
+  const [regeneratingVoice, setRegeneratingVoice] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const playTimer = useRef<number | null>(null);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -81,22 +83,25 @@ const Editor = () => {
     return () => { supabase.removeChannel(ch); };
   }, [id]);
 
-  // Playback: walks through scenes
+  // Playback: walks through scenes with real audio
   useEffect(() => {
     if (!playing) {
       if (playTimer.current) window.clearTimeout(playTimer.current);
-      window.speechSynthesis.cancel();
+      if (audioRef.current) audioRef.current.pause();
       return;
     }
     const scene = scenes[activeIdx];
     if (!scene) { setPlaying(false); return; }
 
-    // Speak caption
-    window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(scene.caption_text);
-    utt.rate = 1;
-    utteranceRef.current = utt;
-    window.speechSynthesis.speak(utt);
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+    if (scene.voice_url) {
+      const audio = new Audio(scene.voice_url);
+      audioRef.current = audio;
+      audio.play().catch((e) => console.error("audio play failed", e));
+    }
 
     playTimer.current = window.setTimeout(() => {
       if (activeIdx < scenes.length - 1) setActiveIdx(activeIdx + 1);
@@ -129,6 +134,22 @@ const Editor = () => {
       toast.error(err.message || "Regen failed");
     } finally {
       setRegenerating(null);
+    }
+  };
+
+  const regenerateVoice = async (scene: Scene) => {
+    setRegeneratingVoice(scene.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-scene-voice", { body: { sceneId: scene.id } });
+      if (error) throw error;
+      if (data?.voice_url) {
+        setScenes((prev) => prev.map((s) => s.id === scene.id ? { ...s, voice_url: data.voice_url } : s));
+      }
+      toast.success("Voiceover regenerated");
+    } catch (err: any) {
+      toast.error(err.message || "Voice regen failed");
+    } finally {
+      setRegeneratingVoice(null);
     }
   };
 
