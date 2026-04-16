@@ -24,7 +24,7 @@ type Project = {
   aspect_ratio: "16:9" | "9:16" | "1:1";
   voice_id: string;
   music_id: string;
-  status: string;
+  status: "draft" | "generating" | "ready" | "failed";
 };
 
 const VOICES = [
