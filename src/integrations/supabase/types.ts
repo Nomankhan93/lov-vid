@@ -87,6 +87,7 @@ export type Database = {
           id: string
           music_id: string | null
           prompt: string | null
+          quality_tier: string
           script: string | null
           status: Database["public"]["Enums"]["project_status"]
           thumbnail_url: string | null
@@ -102,6 +103,7 @@ export type Database = {
           id?: string
           music_id?: string | null
           prompt?: string | null
+          quality_tier?: string
           script?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           thumbnail_url?: string | null
@@ -117,6 +119,7 @@ export type Database = {
           id?: string
           music_id?: string | null
           prompt?: string | null
+          quality_tier?: string
           script?: string | null
           status?: Database["public"]["Enums"]["project_status"]
           thumbnail_url?: string | null
@@ -137,7 +140,9 @@ export type Database = {
           image_url: string | null
           order_index: number
           project_id: string
+          render_model: string | null
           updated_at: string
+          video_url: string | null
           voice_url: string | null
         }
         Insert: {
@@ -149,7 +154,9 @@ export type Database = {
           image_url?: string | null
           order_index: number
           project_id: string
+          render_model?: string | null
           updated_at?: string
+          video_url?: string | null
           voice_url?: string | null
         }
         Update: {
@@ -161,7 +168,9 @@ export type Database = {
           image_url?: string | null
           order_index?: number
           project_id?: string
+          render_model?: string | null
           updated_at?: string
+          video_url?: string | null
           voice_url?: string | null
         }
         Relationships: [
