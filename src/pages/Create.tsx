@@ -56,15 +56,18 @@ const Create = () => {
       setProgress(40);
       setProgressLabel(`Generating ${data.scenes.length} scenes...`);
 
-      // Generate images in parallel for each scene
+      // Generate images + voiceovers in parallel for each scene
       const total = data.scenes.length;
       let done = 0;
       await Promise.all(
         data.scenes.map(async (s: any) => {
           try {
-            await supabase.functions.invoke("generate-scene-image", { body: { sceneId: s.id } });
+            await Promise.all([
+              supabase.functions.invoke("generate-scene-image", { body: { sceneId: s.id } }),
+              supabase.functions.invoke("generate-scene-voice", { body: { sceneId: s.id } }),
+            ]);
           } catch (e) {
-            console.error("scene image failed", e);
+            console.error("scene asset gen failed", e);
           }
           done++;
           setProgress(40 + Math.round((done / total) * 50));
@@ -106,7 +109,7 @@ const Create = () => {
             {[
               { label: "Script generation", done: progress > 30 },
               { label: "Scene breakdown", done: progress > 40 },
-              { label: "AI visuals", done: progress > 90 },
+              { label: "AI visuals + voiceover", done: progress > 90 },
               { label: "Assembly", done: progress >= 100 },
             ].map((s) => (
               <div key={s.label} className="flex items-center gap-2 text-sm p-3 rounded-lg bg-card border border-border">
