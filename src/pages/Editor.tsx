@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { ArrowLeft, Play, Pause, RefreshCw, Download, Loader2, Mic, Music as MusicIcon, Type, Film } from "lucide-react";
+import { ArrowLeft, Play, Pause, RefreshCw, Download, Loader2, Mic, Music as MusicIcon, Type, Film, Wand2 } from "lucide-react";
 
 type Scene = {
   id: string;
@@ -16,6 +16,8 @@ type Scene = {
   image_prompt: string | null;
   image_url: string | null;
   voice_url: string | null;
+  video_url: string | null;
+  render_model: string | null;
   duration_seconds: number;
 };
 
@@ -26,6 +28,7 @@ type Project = {
   voice_id: string;
   music_id: string;
   status: "draft" | "generating" | "ready" | "failed";
+  quality_tier: "fast" | "balanced" | "premium";
 };
 
 const VOICES = [
@@ -52,11 +55,13 @@ const Editor = () => {
   const [playing, setPlaying] = useState(false);
   const [regenerating, setRegenerating] = useState<string | null>(null);
   const [regeneratingVoice, setRegeneratingVoice] = useState<string | null>(null);
+  const [animatingScene, setAnimatingScene] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const playTimer = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -83,11 +88,12 @@ const Editor = () => {
     return () => { supabase.removeChannel(ch); };
   }, [id]);
 
-  // Playback: walks through scenes with real audio
+  // Playback: walks through scenes with real audio + video
   useEffect(() => {
     if (!playing) {
       if (playTimer.current) window.clearTimeout(playTimer.current);
       if (audioRef.current) audioRef.current.pause();
+      if (videoRef.current) videoRef.current.pause();
       return;
     }
     const scene = scenes[activeIdx];
@@ -101,6 +107,10 @@ const Editor = () => {
       const audio = new Audio(scene.voice_url);
       audioRef.current = audio;
       audio.play().catch((e) => console.error("audio play failed", e));
+    }
+    if (videoRef.current) {
+      videoRef.current.currentTime = 0;
+      videoRef.current.play().catch(() => {});
     }
 
     playTimer.current = window.setTimeout(() => {
@@ -150,6 +160,24 @@ const Editor = () => {
       toast.error(err.message || "Voice regen failed");
     } finally {
       setRegeneratingVoice(null);
+    }
+  };
+
+  const animateScene = async (scene: Scene) => {
+    setAnimatingScene(scene.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-scene-video", {
+        body: { sceneId: scene.id, model: project?.quality_tier === "premium" ? "runway" : "fal" },
+      });
+      if (error) throw error;
+      if (data?.video_url) {
+        setScenes((prev) => prev.map((s) => s.id === scene.id ? { ...s, video_url: data.video_url, render_model: data.model } : s));
+      }
+      toast.success("Scene animated!");
+    } catch (err: any) {
+      toast.error(err.message || "Animation failed");
+    } finally {
+      setAnimatingScene(null);
     }
   };
 
@@ -204,7 +232,18 @@ const Editor = () => {
           <div className="gradient-border rounded-2xl p-px shadow-elegant">
             <div className="rounded-2xl bg-card overflow-hidden">
               <div className={`${aspectClass} mx-auto bg-black relative overflow-hidden`}>
-                {active?.image_url ? (
+                {active?.video_url ? (
+                  <video
+                    ref={videoRef}
+                    key={active.id}
+                    src={active.video_url}
+                    className="w-full h-full object-cover animate-fade-in"
+                    autoPlay={playing}
+                    muted
+                    loop
+                    playsInline
+                  />
+                ) : active?.image_url ? (
                   <img src={active.image_url} alt={active.caption_text} className="w-full h-full object-cover animate-fade-in" key={active.id} />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-muted">
@@ -253,6 +292,9 @@ const Editor = () => {
                       <div className="w-full h-full flex items-center justify-center"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></div>
                     )}
                     <span className="absolute top-1 left-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/60 text-white">{i + 1}</span>
+                    {s.video_url && (
+                      <span className="absolute top-1 right-1 text-[9px] font-mono px-1 py-0.5 rounded bg-primary/80 text-primary-foreground">▶</span>
+                    )}
                   </div>
                   <div className="p-1.5 text-[10px] truncate text-left">{s.caption_text}</div>
                 </button>
@@ -303,6 +345,21 @@ const Editor = () => {
               </div>
               {active.voice_url && (
                 <audio key={active.voice_url} src={active.voice_url} controls className="w-full h-8" />
+              )}
+              <div className="flex items-center justify-between pt-2 border-t border-border">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Film className="h-3 w-3" />
+                  {active.video_url ? (
+                    <span className="text-accent">Animated</span>
+                  ) : "Static image"}
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => animateScene(active)} disabled={animatingScene === active.id || !active.image_url}>
+                  {animatingScene === active.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
+                  <span className="ml-1 text-xs">{active.video_url ? "Re-animate" : "Animate scene"}</span>
+                </Button>
+              </div>
+              {active.render_model && (
+                <div className="text-[10px] font-mono text-muted-foreground">Model: {active.render_model}</div>
               )}
             </div>
           )}
