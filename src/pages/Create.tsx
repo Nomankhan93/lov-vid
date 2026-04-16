@@ -6,13 +6,19 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Sparkles, Wand2, Loader2, Check, ArrowRight, Square, RectangleHorizontal, RectangleVertical } from "lucide-react";
+import { Sparkles, Wand2, Loader2, Check, ArrowRight, Square, RectangleHorizontal, RectangleVertical, Zap, Gauge, Gem } from "lucide-react";
 import { templates } from "./Templates";
 
 const aspectOptions = [
   { id: "16:9" as const, label: "Widescreen", sub: "YouTube", icon: RectangleHorizontal },
   { id: "9:16" as const, label: "Vertical", sub: "TikTok / Reels", icon: RectangleVertical },
   { id: "1:1" as const, label: "Square", sub: "Instagram", icon: Square },
+];
+
+const qualityOptions = [
+  { id: "fast" as const, label: "Fast", sub: "Fal.ai · seconds", icon: Zap, cost: "~5" },
+  { id: "balanced" as const, label: "Balanced", sub: "Stability + Claude", icon: Gauge, cost: "~10" },
+  { id: "premium" as const, label: "Premium", sub: "Claude + Stability + Runway video", icon: Gem, cost: "~30" },
 ];
 
 const tones = ["Engaging", "Educational", "Dramatic", "Funny", "Inspirational", "Professional"];
@@ -25,6 +31,7 @@ const Create = () => {
   const [script, setScript] = useState("");
   const [aspect, setAspect] = useState<"16:9" | "9:16" | "1:1">("16:9");
   const [tone, setTone] = useState("Engaging");
+  const [quality, setQuality] = useState<"fast" | "balanced" | "premium">("balanced");
   const [step, setStep] = useState<"input" | "generating">("input");
   const [progress, setProgress] = useState(0);
   const [progressLabel, setProgressLabel] = useState("");
@@ -49,7 +56,7 @@ const Create = () => {
 
     try {
       const { data, error } = await supabase.functions.invoke("generate-scenes", {
-        body: { prompt: mode === "prompt" ? prompt : null, script: mode === "script" ? script : null, aspectRatio: aspect, tone: tone.toLowerCase() },
+        body: { prompt: mode === "prompt" ? prompt : null, script: mode === "script" ? script : null, aspectRatio: aspect, tone: tone.toLowerCase(), qualityTier: quality },
       });
       if (error) throw error;
 
@@ -74,6 +81,16 @@ const Create = () => {
           setProgressLabel(`Rendering scene ${done}/${total}...`);
         })
       );
+
+      // Premium tier: also generate video clips for each scene (Runway is slow, so kick off in background)
+      if (quality === "premium") {
+        setProgressLabel("Animating scenes with Runway...");
+        await Promise.all(
+          data.scenes.map((s: any) =>
+            supabase.functions.invoke("generate-scene-video", { body: { sceneId: s.id, model: "runway" } }).catch((e) => console.error("video gen failed", e))
+          )
+        );
+      }
 
       setProgress(95);
       setProgressLabel("Finalizing...");
@@ -180,6 +197,26 @@ const Create = () => {
         </div>
 
         <div className="space-y-2">
+          <Label>Quality tier</Label>
+          <div className="grid grid-cols-3 gap-3">
+            {qualityOptions.map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => setQuality(opt.id)}
+                className={`p-4 rounded-xl border text-left transition-all ${
+                  quality === opt.id ? "border-primary bg-primary/5 shadow-elegant" : "border-border bg-card hover:border-primary/40"
+                }`}
+              >
+                <opt.icon className="h-5 w-5 mb-2 text-primary" />
+                <div className="font-medium text-sm">{opt.label}</div>
+                <div className="text-xs text-muted-foreground">{opt.sub}</div>
+                <div className="text-[10px] font-mono text-accent mt-1">{opt.cost} credits</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
           <Label>Tone</Label>
           <div className="flex flex-wrap gap-2">
             {tones.map((t) => (
@@ -200,7 +237,7 @@ const Create = () => {
           <div className="flex items-center gap-2 text-sm">
             <Sparkles className="h-4 w-4 text-accent" />
             <span className="text-muted-foreground">Estimated cost:</span>
-            <span className="font-mono font-semibold">~10 credits</span>
+            <span className="font-mono font-semibold">{qualityOptions.find((q) => q.id === quality)?.cost} credits</span>
           </div>
           <Button onClick={generate} disabled={!canGo} size="lg" className="gradient-bg border-0 hover:opacity-90 shadow-elegant">
             Generate video <ArrowRight className="ml-1 h-4 w-4" />
