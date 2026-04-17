@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
     });
   } catch (err: any) {
     console.error("generate-scene-voice error", err);
-    return new Response(JSON.stringify({ error: err.message || "Unknown error" }), {
+    return new Response(JSON.stringify({ error: "Voice generation failed. Please try again." }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
