@@ -95,6 +95,14 @@ Deno.serve(async (req) => {
     const userId = userData.user.id;
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const IMAGE_COST = 10;
+    const { data: ok, error: deductErr } = await admin.rpc("deduct_credits", {
+      _user_id: userId, _cost: IMAGE_COST, _reason: "generate-scene-image",
+    });
+    if (deductErr) { console.error("deduct_credits", deductErr); throw new Error("INTERNAL"); }
+    if (!ok) {
+      return new Response(JSON.stringify({ error: "Insufficient credits" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     const { data: scene, error: sceneErr } = await admin
       .from("scenes")
       .select("*, project:projects(user_id, aspect_ratio, quality_tier)")
@@ -153,7 +161,7 @@ Deno.serve(async (req) => {
     });
   } catch (err: any) {
     console.error("generate-scene-image error", err);
-    return new Response(JSON.stringify({ error: err.message || "Unknown error" }), {
+    return new Response(JSON.stringify({ error: "Image generation failed. Please try again." }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
