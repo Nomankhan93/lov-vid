@@ -142,6 +142,14 @@ Deno.serve(async (req) => {
       if (projErr) throw projErr;
       pid = project.id;
     } else {
+      // Verify ownership before mutating an existing project
+      const { data: existing, error: ownErr } = await admin
+        .from("projects").select("user_id").eq("id", pid).maybeSingle();
+      if (ownErr || !existing || existing.user_id !== userId) {
+        return new Response(JSON.stringify({ error: "Forbidden" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       await admin.from("projects").update({ title, status: "generating", aspect_ratio: aspectRatio, quality_tier: qualityTier }).eq("id", pid);
       await admin.from("scenes").delete().eq("project_id", pid);
     }
