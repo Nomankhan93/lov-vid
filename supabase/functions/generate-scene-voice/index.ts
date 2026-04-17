@@ -50,6 +50,25 @@ Deno.serve(async (req) => {
     const userId = userData.user.id;
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+    // Fetch + verify ownership BEFORE deducting credits
+    const { data: scene, error: sceneErr } = await admin
+      .from("scenes")
+      .select("id, project_id, caption_text, projects!inner(user_id, voice_id)")
+      .eq("id", sceneId)
+      .single();
+    if (sceneErr || !scene) {
+      return new Response(JSON.stringify({ error: "Scene not found" }), {
+        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const project = (scene as any).projects;
+    if (project.user_id !== userId) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const VOICE_COST = 5;
     const { data: ok, error: deductErr } = await admin.rpc("deduct_credits", {
       _user_id: userId, _cost: VOICE_COST, _reason: "generate-scene-voice",
@@ -57,19 +76,6 @@ Deno.serve(async (req) => {
     if (deductErr) { console.error("deduct_credits", deductErr); throw new Error("INTERNAL"); }
     if (!ok) {
       return new Response(JSON.stringify({ error: "Insufficient credits" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-
-    const { data: scene, error: sceneErr } = await admin
-      .from("scenes")
-      .select("id, project_id, caption_text, projects!inner(user_id, voice_id)")
-      .eq("id", sceneId)
-      .single();
-    if (sceneErr || !scene) throw new Error("Scene not found");
-    const project = (scene as any).projects;
-    if (project.user_id !== userId) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
     }
 
     const voiceName = VOICE_MAP[project.voice_id] ?? "Aoede";
