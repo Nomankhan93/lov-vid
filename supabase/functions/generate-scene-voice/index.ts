@@ -50,6 +50,14 @@ Deno.serve(async (req) => {
     const userId = userData.user.id;
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const VOICE_COST = 5;
+    const { data: ok, error: deductErr } = await admin.rpc("deduct_credits", {
+      _user_id: userId, _cost: VOICE_COST, _reason: "generate-scene-voice",
+    });
+    if (deductErr) { console.error("deduct_credits", deductErr); throw new Error("INTERNAL"); }
+    if (!ok) {
+      return new Response(JSON.stringify({ error: "Insufficient credits" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const { data: scene, error: sceneErr } = await admin
       .from("scenes")
