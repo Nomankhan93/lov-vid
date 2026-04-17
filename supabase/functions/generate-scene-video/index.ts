@@ -144,8 +144,9 @@ Deno.serve(async (req) => {
       upsert: true,
     });
     if (upErr) throw upErr;
-    const { data: pub } = admin.storage.from("scene-videos").getPublicUrl(path);
-    const finalUrl = `${pub.publicUrl}?t=${Date.now()}`;
+    const { data: signed, error: signErr } = await admin.storage.from("scene-videos").createSignedUrl(path, 60 * 60 * 24 * 365);
+    if (signErr || !signed) throw signErr ?? new Error("Failed to sign URL");
+    const finalUrl = signed.signedUrl;
 
     await admin.from("scenes").update({ video_url: finalUrl, render_model: renderModel }).eq("id", sceneId);
 
