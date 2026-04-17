@@ -188,7 +188,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      deduct_credits: {
+        Args: {
+          _cost: number
+          _project_id?: string
+          _reason: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       aspect_ratio: "16:9" | "9:16" | "1:1"
