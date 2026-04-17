@@ -95,6 +95,21 @@ Deno.serve(async (req) => {
     const userId = userData.user.id;
 
     const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+
+    // Fetch + verify ownership BEFORE deducting credits
+    const { data: scene, error: sceneErr } = await admin
+      .from("scenes")
+      .select("*, project:projects(user_id, aspect_ratio, quality_tier)")
+      .eq("id", sceneId)
+      .maybeSingle();
+    if (sceneErr || !scene) {
+      return new Response(JSON.stringify({ error: "Scene not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    const proj = (scene as any).project;
+    if (proj.user_id !== userId) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const IMAGE_COST = 10;
     const { data: ok, error: deductErr } = await admin.rpc("deduct_credits", {
       _user_id: userId, _cost: IMAGE_COST, _reason: "generate-scene-image",
@@ -102,16 +117,6 @@ Deno.serve(async (req) => {
     if (deductErr) { console.error("deduct_credits", deductErr); throw new Error("INTERNAL"); }
     if (!ok) {
       return new Response(JSON.stringify({ error: "Insufficient credits" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    }
-    const { data: scene, error: sceneErr } = await admin
-      .from("scenes")
-      .select("*, project:projects(user_id, aspect_ratio, quality_tier)")
-      .eq("id", sceneId)
-      .maybeSingle();
-    if (sceneErr || !scene) throw new Error("Scene not found");
-    const proj = (scene as any).project;
-    if (proj.user_id !== userId) {
-      return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
     const aspect = proj.aspect_ratio ?? "16:9";
