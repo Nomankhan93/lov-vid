@@ -138,8 +138,9 @@ Deno.serve(async (req) => {
     });
     if (upErr) throw upErr;
 
-    const { data: pub } = admin.storage.from("scene-images").getPublicUrl(path);
-    const imageUrl = `${pub.publicUrl}?t=${Date.now()}`;
+    const { data: signed, error: signErr } = await admin.storage.from("scene-images").createSignedUrl(path, 60 * 60 * 24 * 365);
+    if (signErr || !signed) throw signErr ?? new Error("Failed to sign URL");
+    const imageUrl = signed.signedUrl;
 
     await admin.from("scenes").update({ image_url: imageUrl, render_model: model }).eq("id", sceneId);
 

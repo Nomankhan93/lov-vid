@@ -103,8 +103,9 @@ Deno.serve(async (req) => {
       .upload(path, audioBuffer, { contentType: "audio/mpeg", upsert: true });
     if (upErr) throw upErr;
 
-    const { data: pub } = admin.storage.from("voiceovers").getPublicUrl(path);
-    const voice_url = pub.publicUrl;
+    const { data: signed, error: signErr } = await admin.storage.from("voiceovers").createSignedUrl(path, 60 * 60 * 24 * 365);
+    if (signErr || !signed) throw signErr ?? new Error("Failed to sign URL");
+    const voice_url = signed.signedUrl;
 
     await admin.from("scenes").update({ voice_url }).eq("id", sceneId);
 
