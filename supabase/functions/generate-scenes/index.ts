@@ -39,7 +39,7 @@ async function callClaude(systemPrompt: string, userMessage: string) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-3-5-sonnet-20241022",
       max_tokens: 2048,
       system: systemPrompt,
       tools: [{ name: "create_scenes", description: "Return the structured scene list", input_schema: sceneSchema }],

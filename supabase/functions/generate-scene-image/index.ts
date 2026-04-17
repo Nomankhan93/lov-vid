@@ -21,8 +21,8 @@ async function generateWithStability(prompt: string, aspect: string): Promise<Ui
   form.append("prompt", prompt);
   form.append("output_format", "png");
   form.append("aspect_ratio", stabilityRatio);
-  form.append("model", "sd3.5-large");
-  const resp = await fetch("https://api.stability.ai/v2beta/stable-image/generate/sd3", {
+  // Use the "core" endpoint — more permissive and doesn't require model param
+  const resp = await fetch("https://api.stability.ai/v2beta/stable-image/generate/core", {
     method: "POST",
     headers: { Authorization: `Bearer ${STABILITY_API_KEY}`, Accept: "image/*" },
     body: form,
