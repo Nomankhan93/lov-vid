@@ -104,6 +104,16 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
+    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
+    const SCENES_COST = 5;
+    const { data: ok, error: deductErr } = await admin.rpc("deduct_credits", {
+      _user_id: userId, _cost: SCENES_COST, _reason: "generate-scenes", _project_id: projectId ?? null,
+    });
+    if (deductErr) { console.error("deduct_credits", deductErr); throw new Error("INTERNAL"); }
+    if (!ok) {
+      return new Response(JSON.stringify({ error: "Insufficient credits" }), { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const systemPrompt = `You are a professional short-form video script director. Break a topic or script into 4-8 cinematic scenes. Each scene = a single sentence caption (under 90 chars) and a vivid visual prompt for an image generator (no text in image, cinematic, ${aspectRatio} aspect). Tone: ${tone}.`;
     const userMessage = script ? `Break this script into scenes:\n\n${script}` : `Create a video about: ${prompt}`;
 
