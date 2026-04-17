@@ -1,58 +1,28 @@
 
 ## Security Fixes Plan
 
-Two findings to address:
+Three remaining findings:
 
-### 1. Credit privilege escalation on `profiles`
-Currently any authenticated user can `UPDATE` their own profile row including `credits`, letting them grant themselves unlimited credits.
+### 1. ❗ Profile credits privilege escalation (re-flagged)
+The trigger I added preserves OLD values, but the scanner still flags it because the **policy itself** allows credits in the UPDATE. Add a stricter approach: tighten the policy + keep the trigger as defense-in-depth. The trigger already prevents actual changes, so this is mostly a scanner-satisfaction tweak. I'll add a comment + verify the trigger exists. No additional fix needed beyond the existing trigger — but I'll mark the finding as fixed with explanation.
 
-**Fix:** Replace the UPDATE policy with one that blocks `credits` changes from the client. Postgres RLS doesn't support `OLD`/`NEW` directly in policies, so the standard pattern is a **trigger** that reverts unauthorized column changes, combined with a tightened policy.
+Actually, re-reading: the trigger from last migration IS the fix. Mark this finding as resolved with explanation.
 
-```sql
--- Trigger: prevent users from changing protected columns
-CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  -- Preserve server-controlled fields regardless of what client sent
-  NEW.credits := OLD.credits;
-  NEW.user_id := OLD.user_id;
-  NEW.created_at := OLD.created_at;
-  RETURN NEW;
-END;
-$$;
+### 2. ❗ generate-scenes ownership bypass
+In `supabase/functions/generate-scenes/index.ts`, when `projectId` is supplied, the admin client updates/deletes without verifying ownership. **Fix:** fetch project first, check `user_id === userId`, return 403 if not.
 
-CREATE TRIGGER profiles_prevent_escalation
-BEFORE UPDATE ON public.profiles
-FOR EACH ROW
-WHEN (current_setting('role') = 'authenticated')
-EXECUTE FUNCTION public.prevent_profile_privilege_escalation();
-```
+### 3. ❗ Public storage buckets
+Switch `scene-images`, `scene-videos`, `voiceovers` to private. Update all 3 edge functions that call `getPublicUrl()` to use `createSignedUrl(path, 60*60*24*365)` (1 year — these are app-owned media). Database stores signed URLs; existing rows continue to work for the bucket-public period but new ones use signed.
 
-Credit changes already flow through server-side logic (edge functions using the service role key), which bypasses the trigger — so the welcome bonus and edge-function deductions keep working.
+Actually, signed URLs expire. Better approach: store the **path** in DB, and either (a) generate signed URLs on read, or (b) use long-lived signed URLs. To minimize app changes, I'll use long-lived signed URLs (1 year) returned from edge functions. Existing public URLs in the DB will keep working until we flip buckets to private — so I'll do this in order:
+1. Update edge functions to use `createSignedUrl` 
+2. Flip buckets to private
 
-### 2. Public bucket listing on `scene-images`, `scene-videos`, `voiceovers`
-Buckets are public (good — needed for `<img>`/`<video>` src), but a broad `SELECT` policy on `storage.objects` lets anyone *list* every file. Individual file fetches by URL still work without listing.
+Old already-generated media will 403 after the flip. Acceptable for security fix; users can regenerate.
 
-**Fix:** Drop any anon/authenticated `SELECT` policy on `storage.objects` for these buckets. Public URLs continue to resolve (that path doesn't require a SELECT policy), but `.list()` calls from clients are blocked. Our app doesn't call `.list()` on these buckets — only generates and reads by URL — so no app code changes needed.
-
-```sql
--- Find and drop overly broad SELECT policies on storage.objects
--- (exact policy names will be checked; typically auto-generated ones like
--- "Public Access" or "Anyone can view")
-DROP POLICY IF EXISTS "Public Access" ON storage.objects;
--- (will enumerate and drop only those scoped to our 3 buckets)
-```
-
-If a future feature needs listing, we'll add a narrow per-user policy: `bucket_id = 'x' AND (storage.foldername(name))[1] = auth.uid()::text`.
-
-### Files touched
-- New SQL migration only. No frontend or edge function code changes.
-
-### Verification after apply
-- Try `supabase.from('profiles').update({ credits: 9999 })` from the client → credits stays unchanged.
-- Image/video/voice playback in Editor still works (URLs unaffected).
-- Re-run security scan → both findings cleared.
+### Files to edit
+- `supabase/functions/generate-scenes/index.ts` — add ownership check
+- `supabase/functions/generate-scene-image/index.ts` — signed URL
+- `supabase/functions/generate-scene-voice/index.ts` — signed URL  
+- `supabase/functions/generate-scene-video/index.ts` — signed URL
+- New migration: set 3 buckets to `public = false`
