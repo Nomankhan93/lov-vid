@@ -1,10 +1,13 @@
 project_id = "dqspjxaadsmirstwtwra"
 
 [functions.generate-scenes]
-verify_jwt = true
+verify_jwt = false
 
 [functions.generate-scene-image]
-verify_jwt = true
+verify_jwt = false
+
+[functions.generate-scene-voice]
+verify_jwt = false
 
 [functions.generate-scene-video]
-verify_jwt = true
+verify_jwt = false
