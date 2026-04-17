@@ -132,8 +132,6 @@ Deno.serve(async (req) => {
 
     const { title, scenes } = result;
 
-    const admin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
     let pid = projectId;
     if (!pid) {
       const { data: project, error: projErr } = await admin
