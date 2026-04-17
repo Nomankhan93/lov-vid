@@ -180,7 +180,7 @@ Deno.serve(async (req) => {
     console.error("generate-scenes error", err);
     const msg = err.message === "RATE_LIMIT" ? "Rate limit reached. Please wait a moment."
       : err.message === "CREDITS" ? "Out of AI credits."
-      : err.message || "Unknown error";
+      : "Generation failed. Please try again.";
     return new Response(JSON.stringify({ error: msg }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
